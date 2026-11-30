@@ -165,7 +165,7 @@ def _render_bloque_anual(
         mode="lines+markers+text",
         text=df_anual_anio["ATENDIDOS"],
         textposition="top center",
-        textfont=dict(color=COLOR_FINALIZADOS, size=12),
+        textfont=dict(color=COLOR_FINALIZADOS, size=12,weight="bold"),
         marker=dict(size=8, color=COLOR_FINALIZADOS),
         line=dict(color=COLOR_FINALIZADOS, width=3, shape="spline"),
         cliponaxis=False,
