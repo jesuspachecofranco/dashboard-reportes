@@ -271,9 +271,9 @@ with st.sidebar:
 
 
 # ==========================================
-# 3. VISTA EXCLUSIVA PARA LARA (TODOS)
+# 3. VISTA EXCLUSIVA PARA LARA
 # ==========================================
-if ambito == "Lara (Todos)":
+if ambito == "Lara":
     st.subheader("📈 Seguimiento Anual — Estado Lara")
     df_lara_m = datos["lara_mensual"]
 
