@@ -184,13 +184,26 @@ def _render_bloque_anual(
         mode="lines",
         line=dict(color="#16a34a", width=2.5, dash="dot"),
     ))
-    fig_anual.update_layout(
+fig_anual.update_layout(
         title=f"<b>Recibidos vs. Atendidos por Mes ({titulo_ambito}) — {anio_anual}</b>",
         bargap=0.28,
-        xaxis_title="<b>Mes</b>",
-        yaxis_title=f"<b>{etiqueta_eje_y}</b>",
         hovermode="x unified",
         legend=dict(orientation="h", yanchor="bottom", y=1.05, xanchor="right", x=1),
+        xaxis=dict(
+            title=dict(text="<b>Mes</b>", font=dict(color="#000000", size=13)),
+            tickfont=dict(color="#000000", size=12, weight="bold"), # Meses (ENERO, FEBRERO...) más oscuros
+            showline=True,          # Muestra la línea sólida del eje X
+            linecolor="#000000",    # Color negro/oscuro para la línea del eje
+            linewidth=2,            # Grosor de la línea del eje
+        ),
+        yaxis=dict(
+            title=dict(text=f"<b>{etiqueta_eje_y}</b>", font=dict(color="#000000", size=13)),
+            tickfont=dict(color="#000000", size=12, weight="bold"), # Números del eje Y más oscuros
+            showline=True,          # Muestra la línea sólida del eje Y
+            linecolor="#000000",    # Color negro/oscuro para la línea del eje
+            linewidth=2,            # Grosor de la línea del eje
+            gridcolor="#d1d5db",    # Líneas horizontales de fondo un poco más visibles (opcional)
+        ),
     )
     st.plotly_chart(fig_anual, use_container_width=True, key=f"fig_anual_{sufijo_key}_{anio_anual}")
 
