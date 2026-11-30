@@ -126,7 +126,7 @@ def _limpiar_resumen_mensual_lara(df):
 
 
 def _render_bloque_anual(df_anual_anio, titulo_ambito, sufijo_key, anio_anual):
-    """Renderiza métricas, gráfico (barra Recibidos vs curva Atendidos) y tabla anual."""
+    """Renderiza los 4 KPIs (sin En Ejecución), gráfico (barra Recibidos vs curva Atendidos) y tabla anual."""
     tot_rec_anual = int(df_anual_anio["RECIBIDOS"].sum())
     tot_atend_anual = int(df_anual_anio["ATENDIDOS"].sum())
     prom_rec_anual = float(df_anual_anio["RECIBIDOS"].mean())
