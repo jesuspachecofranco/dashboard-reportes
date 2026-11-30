@@ -497,4 +497,400 @@ with tab1:
             subtitulo_ent = f" — {entidad_sel}" if tiene_col_entidad and entidad_sel != "TODOS" else ""
             fig1 = go.Figure()
             fig1.add_trace(go.Bar(
-                x=df_mes["FECHA
+                x=df_mes["FECHA_STR"], y=df_mes["PENDIENTES INICIO (6 AM)"],
+                name="Pendientes Inicio (6 AM)", marker_color=COLOR_PA_INICIO,
+                text=df_mes["PENDIENTES INICIO (6 AM)"], textposition="inside",
+                textfont=dict(color="black", size=11),
+            ))
+            fig1.add_trace(go.Bar(
+                x=df_mes["FECHA_STR"], y=df_mes["RECIBIDOS"],
+                name="Recibidos", marker_color=COLOR_RECIBIDOS,
+                text=df_mes["RECIBIDOS"], textposition="inside",
+                textfont=dict(color="black", size=11),
+            ))
+            fig1.add_trace(go.Bar(
+                x=df_mes["FECHA_STR"], y=df_mes["EN EJECUCIÓN CIERRE (6 AM)"],
+                name="En Ejecución Cierre (6 AM)", marker_color=COLOR_EE_CIERRE,
+                text=df_mes["EN EJECUCIÓN CIERRE (6 AM)"], textposition="inside",
+                textfont=dict(color="black", size=11),
+            ))
+            fig1.add_trace(go.Scatter(
+                x=df_mes["FECHA_STR"], y=tope_barra,
+                name="Total (Pend. Inicio + Recibidos)", mode="text",
+                text=df_mes["TOTAL"], textposition="top center",
+                textfont=dict(color="#1F4E78", size=12),
+                showlegend=False, cliponaxis=False,
+            ))
+            fig1.add_trace(go.Scatter(
+                x=df_mes["FECHA_STR"], y=df_mes["FINALIZADOS"],
+                name="Finalizados", mode="lines+markers+text",
+                text=df_mes["FINALIZADOS"], textposition="bottom center",
+                textfont=dict(color=COLOR_FINALIZADOS, size=11),
+                marker=dict(size=6, color=COLOR_FINALIZADOS), line=dict(color=COLOR_FINALIZADOS, width=2),
+            ))
+            fig1.add_trace(go.Scatter(
+                x=df_mes["FECHA_STR"], y=[round(prom_rec, 1)] * len(df_mes),
+                name=f"Prom. Recibidos ({prom_rec:.1f}/día)",
+                mode="lines", line=dict(color="#d97706", width=2.5, dash="dash"),
+            ))
+            fig1.add_trace(go.Scatter(
+                x=df_mes["FECHA_STR"], y=[round(prom_fin, 1)] * len(df_mes),
+                name=f"Prom. Finalizados ({prom_fin:.1f}/día)",
+                mode="lines", line=dict(color="#16a34a", width=2.5, dash="dot"),
+            ))
+            fig1.update_layout(
+                title=f"<b>Flujo Diario ({ambito}{subtitulo_ent}) — {mes_nombre_sel} {anio_sel}</b>",
+                barmode="stack",
+                xaxis_title="<b>Fecha Operativa</b>",
+                yaxis_title="<b>Cantidad</b>",
+                hovermode="x unified",
+                legend=dict(orientation="h", yanchor="bottom", y=1.05, xanchor="right", x=1),
+            )
+            st.plotly_chart(fig1, use_container_width=True, key=f"fig_diario_{sufijo_key}")
+
+            if ambito == "Foráneos" and tiene_col_entidad and entidad_sel == "TODOS":
+                st.divider()
+                st.markdown(f"### 🏆 Ranking Comparativo por Municipio ({ambito}) — {mes_nombre_sel} {anio_sel}")
+                df_mun_periodo = df_resumen[
+                    (df_resumen["ANIO"] == anio_sel) & (df_resumen["MES"] == mes_sel)
+                ].copy()
+                if rango_activo is not None:
+                    df_mun_periodo = df_mun_periodo[
+                        (df_mun_periodo["FECHA_DT"].dt.date >= rango_activo[0])
+                        & (df_mun_periodo["FECHA_DT"].dt.date <= rango_activo[1])
+                    ].copy()
+
+                if not df_mun_periodo.empty:
+                    df_mun_periodo = df_mun_periodo.sort_values("FECHA_DT")
+                    ranking_mun = (
+                        df_mun_periodo.groupby(col_entidad, as_index=False)
+                        .agg(
+                            PENDIENTES_CIERRE=("PENDIENTES CIERRE (6 AM)", "last"),
+                            RECIBIDOS_TOTAL=("RECIBIDOS", "sum"),
+                            FINALIZADOS_TOTAL=("FINALIZADOS", "sum"),
+                        )
+                    )
+
+                    col_rk1, col_rk2 = st.columns(2)
+                    with col_rk1:
+                        rk_pend = ranking_mun.sort_values("PENDIENTES_CIERRE", ascending=True)
+                        fig_rk_pend = px.bar(
+                            rk_pend,
+                            x="PENDIENTES_CIERRE",
+                            y=col_entidad,
+                            orientation="h",
+                            text="PENDIENTES_CIERRE",
+                            title="Pendientes al Cierre (6 AM) por Municipio",
+                        )
+                        fig_rk_pend.update_traces(
+                            marker_color="#b91c1c",
+                            textposition="outside",
+                            cliponaxis=False,
+                        )
+                        fig_rk_pend.update_layout(
+                            xaxis_title="<b>Pendientes Cierre (6 AM)</b>",
+                            yaxis_title="<b>Municipio</b>",
+                            height=max(320, len(rk_pend) * 34),
+                            margin=dict(r=40),
+                        )
+                        st.plotly_chart(fig_rk_pend, use_container_width=True, key=f"fig_rk_mun_pend_{sufijo_key}")
+
+                    with col_rk2:
+                        rk_rec = ranking_mun.sort_values("RECIBIDOS_TOTAL", ascending=True)
+                        fig_rk_rec = px.bar(
+                            rk_rec,
+                            x="RECIBIDOS_TOTAL",
+                            y=col_entidad,
+                            orientation="h",
+                            text="RECIBIDOS_TOTAL",
+                            title="Recibidos Acumulados por Municipio",
+                        )
+                        fig_rk_rec.update_traces(
+                            marker_color="#1f4e78",
+                            textposition="outside",
+                            cliponaxis=False,
+                        )
+                        fig_rk_rec.update_layout(
+                            xaxis_title="<b>Total Recibidos</b>",
+                            yaxis_title="<b>Municipio</b>",
+                            height=max(320, len(rk_rec) * 34),
+                            margin=dict(r=40),
+                        )
+                        st.plotly_chart(fig_rk_rec, use_container_width=True, key=f"fig_rk_mun_rec_{sufijo_key}")
+
+            cols_tabla_res = [
+                col_entidad if (tiene_col_entidad and entidad_sel != "TODOS") else None,
+                "FECHA OPERATIVA",
+                "VENTANA TURNO",
+                "PENDIENTES INICIO (6 AM)",
+                "RECIBIDOS",
+                "TOTAL",
+                "FINALIZADOS",
+                "EN EJECUCIÓN CIERRE (6 AM)",
+                "PENDIENTES CIERRE (6 AM)",
+            ]
+            cols_tabla_res = [c for c in cols_tabla_res if c and c in df_mes.columns]
+            st.dataframe(df_mes[cols_tabla_res], use_container_width=True, hide_index=True)
+
+            buf_d = io.BytesIO()
+            with pd.ExcelWriter(buf_d, engine="openpyxl") as writer:
+                df_mes[cols_tabla_res].to_excel(writer, index=False, sheet_name="Seguimiento_Diario")
+            st.download_button(
+                f"⬇️ Descargar Seguimiento Diario {ambito} (.xlsx)",
+                buf_d.getvalue(),
+                file_name=f"seguimiento_diario_{sufijo_key}_{mes_nombre_sel.lower()}_{anio_sel}.xlsx",
+                key=f"dl_diario_{sufijo_key}",
+            )
+
+
+# ------------------------------------------
+# TAB 2: SEGUIMIENTO ANUAL (RECIBIDOS VS CURVA ATENDIDOS)
+# ------------------------------------------
+with tab2:
+    st.subheader(f"📈 Seguimiento Anual: Recibidos vs. Atendidos ({ambito})")
+    if df_resumen.empty:
+        st.info(f"No hay registros cargados en el resumen diario de {ambito}.")
+    else:
+        tiene_col_entidad = col_entidad in df_resumen.columns
+        if tiene_col_entidad:
+            col_y0, col_y1, _ = st.columns([1.2, 1, 2])
+            entidades_y = ["TODOS"] + sorted([e for e in df_resumen[col_entidad].unique() if e])
+            with col_y0:
+                entidad_y_sel = st.selectbox(f"{etiqueta_entidad}:", entidades_y, key=f"t2_ent_{sufijo_key}")
+            if entidad_y_sel != "TODOS":
+                df_y_base = df_resumen[df_resumen[col_entidad] == entidad_y_sel].copy()
+            else:
+                df_y_base = (
+                    df_resumen.groupby(["FECHA_DT", "ANIO", "MES"], as_index=False)
+                    .agg({
+                        "RECIBIDOS": "sum",
+                        "FINALIZADOS": "sum",
+                    })
+                    .sort_values("FECHA_DT")
+                )
+        else:
+            col_y1, _ = st.columns([1, 3])
+            entidad_y_sel = "TODOS"
+            df_y_base = df_resumen.copy()
+
+        anios_disp_y = sorted(df_y_base["ANIO"].dropna().unique().astype(int).tolist())
+        idx_anio_y = anios_disp_y.index(2026) if 2026 in anios_disp_y else len(anios_disp_y) - 1
+        with col_y1:
+            anio_anual = st.selectbox("Seleccione el Año:", anios_disp_y, index=idx_anio_y, key=f"t2_anio_{sufijo_key}")
+
+        df_y = df_y_base[df_y_base["ANIO"] == anio_anual].sort_values("FECHA_DT")
+        filas_anuales = []
+
+        for m, grp in df_y.groupby("MES", sort=True):
+            mes_int = int(m)
+            rec_m = int(grp["RECIBIDOS"].sum())
+            atend_m = int(grp["FINALIZADOS"].sum())
+            dif_m = atend_m - rec_m
+
+            filas_anuales.append({
+                "MES_NUM": mes_int,
+                "MES": meses_upper[mes_int],
+                "RECIBIDOS": rec_m,
+                "ATENDIDOS": atend_m,
+                "DIFERENCIA (ATEND - REC)": dif_m,
+            })
+
+        df_anual = pd.DataFrame(filas_anuales).sort_values("MES_NUM")
+
+        if not df_anual.empty:
+            subtitulo_y = f"{ambito} — {entidad_y_sel}" if tiene_col_entidad and entidad_y_sel != "TODOS" else ambito
+            _render_bloque_anual(df_anual, subtitulo_y, sufijo_key, anio_anual)
+
+
+# ------------------------------------------
+# TAB 3: PENDIENTES (PA) POR MOTIVO
+# ------------------------------------------
+with tab3:
+    st.subheader(f"⏳ Incidencias Pendientes (PA) por Motivo — {ambito}")
+    if df_consolidado.empty:
+        st.info(f"La hoja de consolidado de {ambito} está vacía.")
+    else:
+        df_pa = df_consolidado[df_consolidado["ESTADO"] == "PA"].copy() if "ESTADO" in df_consolidado.columns else df_consolidado.copy()
+
+        col_p1, col_p2, col_p3 = st.columns(3)
+        with col_p1:
+            opciones_ent = ["TODAS" if ambito == "Iribarren" else "TODOS"] + (
+                sorted([e for e in df_pa[col_entidad].unique() if e]) if col_entidad in df_pa.columns else []
+            )
+            ent_pa_sel = st.selectbox(f"Filtrar por {etiqueta_entidad}:", opciones_ent, key=f"t3_ent_{sufijo_key}")
+        with col_p2:
+            anios_pa = ["TODOS"] + sorted([a for a in df_pa.get("AÑO RECIBIDO", pd.Series()).unique() if a])
+            anio_pa_sel = st.selectbox("Año Recibido:", anios_pa, key=f"t3_anio_{sufijo_key}")
+        with col_p3:
+            meses_pa = ["TODOS"] + [m for m in meses_upper.values() if m in df_pa.get("MES RECIBIDO", pd.Series()).unique()]
+            mes_pa_sel = st.selectbox("Mes Recibido:", meses_pa, key=f"t3_mes_{sufijo_key}")
+
+        if ent_pa_sel not in ["TODAS", "TODOS"] and col_entidad in df_pa.columns:
+            df_pa = df_pa[df_pa[col_entidad] == ent_pa_sel]
+        if anio_pa_sel != "TODOS" and "AÑO RECIBIDO" in df_pa.columns:
+            df_pa = df_pa[df_pa["AÑO RECIBIDO"] == anio_pa_sel]
+        if mes_pa_sel != "TODOS" and "MES RECIBIDO" in df_pa.columns:
+            df_pa = df_pa[df_pa["MES RECIBIDO"] == mes_pa_sel]
+
+        st.metric(f"⏳ Total Incidencias PA ({ambito})", f"{len(df_pa):,}")
+
+        if not df_pa.empty and "MOTIVO" in df_pa.columns:
+            motivos = df_pa["MOTIVO"].replace("", "SIN MOTIVO")
+            res_motivos = motivos.value_counts().reset_index()
+            res_motivos.columns = ["MOTIVO", "PENDIENTES (PA)"]
+            tot_pa = int(res_motivos["PENDIENTES (PA)"].sum())
+            res_motivos["% PARTICIPACIÓN"] = (res_motivos["PENDIENTES (PA)"] / tot_pa * 100).round(1)
+
+            tabla_mot = res_motivos.copy()
+            tabla_mot["% PARTICIPACIÓN"] = tabla_mot["% PARTICIPACIÓN"].map(lambda x: f"{x:.1f}%")
+            tabla_mot = pd.concat([
+                tabla_mot,
+                pd.DataFrame([{"MOTIVO": "TOTAL GENERAL", "PENDIENTES (PA)": tot_pa, "% PARTICIPACIÓN": "100.0%"}]),
+            ], ignore_index=True)
+
+            c_tbl, c_fig = st.columns([1.1, 1.4])
+            with c_tbl:
+                st.markdown("**Cuadro Resumen de PA por Motivo**")
+                st.dataframe(tabla_mot, use_container_width=True, hide_index=True)
+
+            with c_fig:
+                res_ord = res_motivos.sort_values("PENDIENTES (PA)", ascending=True)
+                fig_pa_mot = px.bar(
+                    res_ord,
+                    x="PENDIENTES (PA)",
+                    y="MOTIVO",
+                    orientation="h",
+                    text="PENDIENTES (PA)",
+                    title=f"Distribución de Pendientes (PA) por Motivo ({ambito})",
+                )
+                fig_pa_mot.update_traces(marker_color="#b91c1c", textposition="outside", cliponaxis=False)
+                fig_pa_mot.update_layout(
+                    xaxis_title="<b>Cantidad PA</b>",
+                    yaxis_title="<b>Motivo</b>",
+                    height=max(320, len(res_ord) * 34),
+                    margin=dict(r=40),
+                )
+                st.plotly_chart(fig_pa_mot, use_container_width=True, key=f"fig_pa_mot_{sufijo_key}")
+
+            with st.expander(f"Ver listado detallado de incidencias PA ({ambito})"):
+                cols_pa_det = [
+                    c for c in ["INCIDENCIA", col_entidad, "RECEPCIÓN", "MOTIVO", "DIRECCIÓN", "CLIENTE", "TEC", "TCR"]
+                    if c in df_pa.columns
+                ]
+                st.dataframe(df_pa[cols_pa_det], use_container_width=True, hide_index=True)
+        else:
+            st.info("No hay incidencias en estado PA para los filtros seleccionados.")
+
+
+# ------------------------------------------
+# TAB 4: MATRIZ ZONAS / MUNICIPIOS (6 AM)
+# ------------------------------------------
+with tab4:
+    st.subheader(f"🗺️ Matriz de Pendientes por {etiqueta_entidad} — {ambito} (Corte 6:00 AM)")
+    if df_matriz.empty:
+        st.info(f"La matriz de {etiqueta_listado} ({ambito}) no tiene datos.")
+    else:
+        cols_fecha_mat = [c for c in df_matriz.columns if c != col_entidad]
+        df_mat_ent = df_matriz[df_matriz[col_entidad] != "TOTALES"].copy()
+        df_long = df_mat_ent.melt(
+            id_vars=[col_entidad],
+            value_vars=cols_fecha_mat,
+            var_name="FECHA_STR",
+            value_name="CANTIDAD",
+        )
+        df_long["FECHA_DT"] = pd.to_datetime(df_long["FECHA_STR"], format="%d/%m/%Y", errors="coerce")
+        df_long["CANTIDAD"] = pd.to_numeric(df_long["CANTIDAD"], errors="coerce").fillna(0).astype(int)
+        df_long = df_long.dropna(subset=["FECHA_DT"])
+
+        if not df_long.empty:
+            df_long["ANIO"] = df_long["FECHA_DT"].dt.year
+            df_long["MES"] = df_long["FECHA_DT"].dt.month
+
+            cm1, cm2, cm3 = st.columns(3)
+            anios_m = sorted(df_long["ANIO"].unique().tolist())
+            idx_am = anios_m.index(2026) if 2026 in anios_m else len(anios_m) - 1
+            with cm1:
+                anio_mat = st.selectbox("Año:", anios_m, index=idx_am, key=f"t4_anio_{sufijo_key}")
+            meses_m = sorted(df_long[df_long["ANIO"] == anio_mat]["MES"].unique().tolist())
+            nombres_mm = [meses_es[m] for m in meses_m]
+            idx_mm = nombres_mm.index("Noviembre") if "Noviembre" in nombres_mm else len(nombres_mm) - 1
+            with cm2:
+                mes_mat_nombre = st.selectbox("Mes:", nombres_mm, index=idx_mm, key=f"t4_mes_{sufijo_key}")
+                mes_mat = [k for k, v in meses_es.items() if v == mes_mat_nombre][0]
+            with cm3:
+                todas_lbl = "TODAS" if ambito == "Iribarren" else "TODOS"
+                entidades_m = [todas_lbl] + sorted(df_long[col_entidad].unique().tolist())
+                ent_mat = st.selectbox(f"{etiqueta_entidad}:", entidades_m, key=f"t4_ent_{sufijo_key}")
+
+            df_long_f = df_long[(df_long["ANIO"] == anio_mat) & (df_long["MES"] == mes_mat)].copy()
+            if ent_mat != todas_lbl:
+                df_long_f = df_long_f[df_long_f[col_entidad] == ent_mat]
+
+            if not df_long_f.empty:
+                fig_mat = px.line(
+                    df_long_f.sort_values("FECHA_DT"),
+                    x="FECHA_DT",
+                    y="CANTIDAD",
+                    color=col_entidad,
+                    markers=True,
+                    title=f"<b>Comportamiento Diario por {etiqueta_entidad} (6:00 AM) — {mes_mat_nombre} {anio_mat}</b>",
+                )
+                fig_mat.update_layout(xaxis_title="<b>Fecha</b>", yaxis_title="<b>Cantidad</b>", hovermode="x unified")
+                st.plotly_chart(fig_mat, use_container_width=True, key=f"fig_mat_{sufijo_key}")
+
+            fechas_cols_mes = (
+                df_long[(df_long["ANIO"] == anio_mat) & (df_long["MES"] == mes_mat)]
+                .sort_values("FECHA_DT")["FECHA_STR"]
+                .unique()
+                .tolist()
+            )
+            cols_ver = [col_entidad] + [c for c in fechas_cols_mes if c in df_matriz.columns]
+            df_matriz_vista = df_matriz[cols_ver].copy()
+            if ent_mat != todas_lbl:
+                df_matriz_vista = df_matriz_vista[df_matriz_vista[col_entidad].isin([ent_mat, "TOTALES"])]
+            st.dataframe(df_matriz_vista, use_container_width=True, hide_index=True)
+
+
+# ------------------------------------------
+# TAB 5: BUSCADOR DE INCIDENCIAS
+# ------------------------------------------
+with tab5:
+    st.subheader("🔍 Buscador de Incidencias")
+    if df_consolidado.empty:
+        st.info(f"No hay datos en el consolidado de {ambito}.")
+    else:
+        todas_b = "TODAS" if ambito == "Iribarren" else "TODOS"
+        cb1, cb2, cb3, cb4 = st.columns(4)
+        with cb1:
+            f_inc = st.text_input("Nº Incidencia:", placeholder="Ej. 926117", key=f"t5_inc_{sufijo_key}")
+        with cb2:
+            lista_ent_b = [todas_b] + (
+                sorted([e for e in df_consolidado[col_entidad].unique() if e]) if col_entidad in df_consolidado.columns else []
+            )
+            f_ent = st.selectbox(f"{etiqueta_entidad}:", lista_ent_b, key=f"t5_ent_{sufijo_key}")
+        with cb3:
+            lista_est_b = ["TODOS"] + (
+                sorted([e for e in df_consolidado["ESTADO"].unique() if e]) if "ESTADO" in df_consolidado.columns else []
+            )
+            f_est = st.selectbox("Estado:", lista_est_b, key=f"t5_est_{sufijo_key}")
+        with cb4:
+            f_mot = st.text_input("Motivo:", placeholder="Ej. SECTOR SIN SERVICIO", key=f"t5_mot_{sufijo_key}")
+
+        df_busq = df_consolidado.copy()
+        if f_inc and "INCIDENCIA" in df_busq.columns:
+            df_busq = df_busq[df_busq["INCIDENCIA"].str.contains(f_inc, case=False, na=False)]
+        if f_ent != todas_b and col_entidad in df_busq.columns:
+            df_busq = df_busq[df_busq[col_entidad] == f_ent]
+        if f_est != "TODOS" and "ESTADO" in df_busq.columns:
+            df_busq = df_busq[df_busq["ESTADO"] == f_est]
+        if f_mot and "MOTIVO" in df_busq.columns:
+            df_busq = df_busq[df_busq["MOTIVO"].str.contains(f_mot, case=False, na=False)]
+
+        st.write(f"Registros encontrados: **{len(df_busq):,}**")
+        cols_busq = [
+            c for c in [
+                "INCIDENCIA", col_entidad, "RECEPCIÓN", "FINALIZACIÓN", "ESTADO",
+                "MOTIVO", "DIRECCIÓN", "CLIENTE", "TEC", "TCR", "TDV", "TEJ", "TAR",
+            ] if c in df_busq.columns
+        ]
+        st.dataframe(df_busq[cols_busq].head(1000), use_container_width=True, hide_index=True)
