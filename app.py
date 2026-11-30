@@ -156,7 +156,7 @@ def _render_bloque_anual(
         text=textos_recibidos,
         textposition="inside",
         insidetextanchor="middle",
-        textfont=dict(color="black", size=12, weight="bold"),
+        textfont=dict(color="black", size=12, weight="normal"),
     ))
     fig_anual.add_trace(go.Scatter(
         x=df_anual_anio["MES"],
@@ -165,7 +165,7 @@ def _render_bloque_anual(
         mode="lines+markers+text",
         text=df_anual_anio["ATENDIDOS"],
         textposition="top center",
-        textfont=dict(color=COLOR_FINALIZADOS, size=11),
+        textfont=dict(color=COLOR_FINALIZADOS, size=12),
         marker=dict(size=8, color=COLOR_FINALIZADOS),
         line=dict(color=COLOR_FINALIZADOS, width=3, shape="spline"),
         cliponaxis=False,
