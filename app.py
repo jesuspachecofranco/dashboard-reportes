@@ -45,11 +45,6 @@ def _limpiar_consolidado(df, col_entidad):
         df["RECEPCION_DT"] = pd.to_datetime(
             df["RECEPCIÓN"], format="%d-%m-%y %I:%M %p", errors="coerce"
         )
-        mask_nat = df["RECEPCION_DT"].isna()
-        if mask_nat.any():
-            df.loc[mask_nat, "RECEPCION_DT"] = pd.to_datetime(
-                df.loc[mask_nat, "RECEPCIÓN"], dayfirst=True, errors="coerce"
-            )
     if "FINALIZACIÓN" in df.columns:
         df["FINALIZACION_DT"] = pd.to_datetime(
             df["FINALIZACIÓN"], format="%d-%m-%y %I:%M %p", errors="coerce"
@@ -104,92 +99,90 @@ def _limpiar_matriz(df, col_entidad):
     return df
 
 
-def _construir_bloque_lara(datos_iri, datos_for):
-    """Combina Iribarren + Municipios Foráneos en un solo conjunto estatal (Lara)."""
-    cons_iri = datos_iri["consolidado"].copy()
-    cons_for = datos_for["consolidado"].copy()
-    if not cons_iri.empty:
-        cons_iri["MUNICIPIO"] = "IRIBARREN"
-    dfs_cons = [d for d in [cons_iri, cons_for] if not d.empty]
-    cons_lara = pd.concat(dfs_cons, ignore_index=True) if dfs_cons else pd.DataFrame()
+def _limpiar_resumen_mensual_lara(df):
+    """Limpia la hoja 'Resumen Mensual Lara' (AÑO, MES, RECIBIDOS, FINALIZADOS (FO))."""
+    if df.empty:
+        return df
+    df.columns = [str(c).strip().upper() for c in df.columns]
+    if "AÑO" not in df.columns or "MES" not in df.columns:
+        return pd.DataFrame()
 
-    res_iri = datos_iri["resumen"].copy()
-    res_for = datos_for["resumen"].copy()
-    if not res_iri.empty:
-        res_iri["MUNICIPIO"] = "IRIBARREN"
-    dfs_res = [d for d in [res_iri, res_for] if not d.empty]
-    res_lara = (
-        pd.concat(dfs_res, ignore_index=True).sort_values("FECHA_DT").reset_index(drop=True)
-        if dfs_res
-        else pd.DataFrame()
+    df["AÑO_STR"] = df["AÑO"].fillna("").astype(str).str.strip().str.upper()
+    df = df[df["AÑO_STR"].str.isdigit()].copy()
+    if df.empty:
+        return pd.DataFrame()
+
+    df["ANIO"] = df["AÑO_STR"].astype(int)
+    df["MES_STR"] = df["MES"].fillna("").astype(str).str.strip().str.upper()
+    df["MES_NUM"] = df["MES_STR"].map(meses_inv_upper)
+    df = df.dropna(subset=["MES_NUM"]).copy()
+    df["MES_NUM"] = df["MES_NUM"].astype(int)
+
+    df["RECIBIDOS"] = pd.to_numeric(df.get("RECIBIDOS", 0), errors="coerce").fillna(0).astype(int)
+    col_fin = "FINALIZADOS (FO)" if "FINALIZADOS (FO)" in df.columns else "FINALIZADOS"
+    df["ATENDIDOS"] = pd.to_numeric(df.get(col_fin, 0), errors="coerce").fillna(0).astype(int)
+
+    return df[["ANIO", "MES_NUM", "MES_STR", "RECIBIDOS", "ATENDIDOS"]].sort_values(["ANIO", "MES_NUM"]).reset_index(drop=True)
+
+
+def _render_bloque_anual(df_anual_anio, titulo_ambito, sufijo_key, anio_anual):
+    """Renderiza métricas, gráfico (barra Recibidos vs curva Atendidos) y tabla anual."""
+    tot_rec_anual = int(df_anual_anio["RECIBIDOS"].sum())
+    tot_atend_anual = int(df_anual_anio["ATENDIDOS"].sum())
+    prom_rec_anual = float(df_anual_anio["RECIBIDOS"].mean())
+    prom_atend_anual = float(df_anual_anio["ATENDIDOS"].mean())
+
+    ym1, ym2, ym3, ym4 = st.columns(4)
+    ym1.metric(f"📥 Total Recibidos ({anio_anual})", f"{tot_rec_anual:,}")
+    ym2.metric(f"✅ Total Atendidos ({anio_anual})", f"{tot_atend_anual:,}")
+    ym3.metric("📈 Prom. Mensual Recibidos", f"{prom_rec_anual:,.1f}")
+    ym4.metric("📉 Prom. Mensual Atendidos", f"{prom_atend_anual:,.1f}")
+    st.divider()
+
+    fig_anual = go.Figure()
+    fig_anual.add_trace(go.Bar(
+        x=df_anual_anio["MES"],
+        y=df_anual_anio["RECIBIDOS"],
+        name="Recibidos",
+        marker_color=COLOR_RECIBIDOS,
+        text=df_anual_anio["RECIBIDOS"],
+        textposition="inside",
+        textfont=dict(color="black", size=11),
+    ))
+    fig_anual.add_trace(go.Scatter(
+        x=df_anual_anio["MES"],
+        y=df_anual_anio["ATENDIDOS"],
+        name="Atendidos",
+        mode="lines+markers+text",
+        text=df_anual_anio["ATENDIDOS"],
+        textposition="top center",
+        textfont=dict(color=COLOR_FINALIZADOS, size=11),
+        marker=dict(size=8, color=COLOR_FINALIZADOS),
+        line=dict(color=COLOR_FINALIZADOS, width=3, shape="spline"),
+        cliponaxis=False,
+    ))
+    fig_anual.update_layout(
+        title=f"<b>Recibidos vs. Atendidos por Mes ({titulo_ambito}) — {anio_anual}</b>",
+        bargap=0.28,
+        xaxis_title="<b>Mes</b>",
+        yaxis_title="<b>Cantidad de Incidencias</b>",
+        hovermode="x unified",
+        legend=dict(orientation="h", yanchor="bottom", y=1.05, xanchor="right", x=1),
     )
+    st.plotly_chart(fig_anual, use_container_width=True, key=f"fig_anual_{sufijo_key}_{anio_anual}")
 
-    mat_iri = datos_iri["matriz"].copy()
-    mat_for = datos_for["matriz"].copy()
-    fila_iri = pd.DataFrame()
-    if not mat_iri.empty and "ZONA" in mat_iri.columns:
-        tot_iri = mat_iri[mat_iri["ZONA"] == "TOTALES"].copy()
-        if not tot_iri.empty:
-            tot_iri = tot_iri.rename(columns={"ZONA": "MUNICIPIO"})
-            tot_iri["MUNICIPIO"] = "IRIBARREN"
-            fila_iri = tot_iri
+    df_tabla = df_anual_anio[["MES", "RECIBIDOS", "ATENDIDOS", "DIFERENCIA (ATEND - REC)"]].copy()
+    st.dataframe(df_tabla, use_container_width=True, hide_index=True)
 
-    mat_for_sin_tot = (
-        mat_for[mat_for["MUNICIPIO"] != "TOTALES"].copy()
-        if (not mat_for.empty and "MUNICIPIO" in mat_for.columns)
-        else pd.DataFrame()
+    buf_y = io.BytesIO()
+    with pd.ExcelWriter(buf_y, engine="openpyxl") as writer:
+        df_tabla.to_excel(writer, index=False, sheet_name="Seguimiento_Anual")
+    st.download_button(
+        f"⬇️ Descargar Seguimiento Anual {titulo_ambito} (.xlsx)",
+        buf_y.getvalue(),
+        file_name=f"seguimiento_anual_{sufijo_key}_{anio_anual}.xlsx",
+        key=f"dl_anual_{sufijo_key}_{anio_anual}",
     )
-
-    partes_mat = [d for d in [fila_iri, mat_for_sin_tot] if not d.empty]
-    if partes_mat:
-        mat_lara = pd.concat(partes_mat, ignore_index=True)
-        cols_fecha = [c for c in mat_lara.columns if c != "MUNICIPIO"]
-        for c in cols_fecha:
-            mat_lara[c] = pd.to_numeric(mat_lara[c], errors="coerce").fillna(0).astype(int)
-        fila_tot_lara = {"MUNICIPIO": "TOTALES"}
-        for c in cols_fecha:
-            fila_tot_lara[c] = int(mat_lara[c].sum())
-        mat_lara = pd.concat([mat_lara, pd.DataFrame([fila_tot_lara])], ignore_index=True)
-    else:
-        mat_lara = pd.DataFrame()
-
-    return {
-        "consolidado": cons_lara,
-        "resumen": res_lara,
-        "matriz": mat_lara,
-    }
-
-
-def _obtener_ee_por_mes_recepcion(df_cons, col_ent, entidad_sel, anio_sel):
-    """Devuelve un dict {mes_int: cantidad_EE} contando solo los EE recibidos en ese mes/año."""
-    if df_cons.empty or "ESTADO" not in df_cons.columns:
-        return {}
-
-    sub = df_cons[df_cons["ESTADO"] == "EE"].copy()
-    if sub.empty:
-        return {}
-
-    if entidad_sel != "TODOS" and col_ent in sub.columns:
-        sub = sub[sub[col_ent] == entidad_sel]
-
-    if sub.empty:
-        return {}
-
-    if "RECEPCION_DT" in sub.columns and sub["RECEPCION_DT"].notna().any():
-        sub_valid = sub.dropna(subset=["RECEPCION_DT"]).copy()
-        sub_valid["ANIO_REC"] = sub_valid["RECEPCION_DT"].dt.year
-        sub_valid["MES_REC"] = sub_valid["RECEPCION_DT"].dt.month
-        sub_anio = sub_valid[sub_valid["ANIO_REC"] == int(anio_sel)]
-        return sub_anio.groupby("MES_REC").size().to_dict()
-
-    if "AÑO RECIBIDO" in sub.columns and "MES RECIBIDO" in sub.columns:
-        sub_anio = sub[sub["AÑO RECIBIDO"].astype(str).str.strip() == str(anio_sel)].copy()
-        sub_anio["MES_NUM"] = sub_anio["MES RECIBIDO"].str.upper().str.strip().map(meses_inv_upper)
-        sub_anio = sub_anio.dropna(subset=["MES_NUM"])
-        sub_anio["MES_NUM"] = sub_anio["MES_NUM"].astype(int)
-        return sub_anio.groupby("MES_NUM").size().to_dict()
-
-    return {}
 
 
 @st.cache_data
@@ -211,6 +204,7 @@ def cargar_excel_completo():
             "resumen": pd.DataFrame(),
             "matriz": pd.DataFrame(),
         },
+        "lara_mensual": pd.DataFrame(),
     }
 
     if "consolidado zonas" in hojas:
@@ -247,7 +241,10 @@ def cargar_excel_completo():
             )
             break
 
-    datos["lara"] = _construir_bloque_lara(datos["iribarren"], datos["foraneos"])
+    if "resumen mensual lara" in hojas:
+        datos["lara_mensual"] = _limpiar_resumen_mensual_lara(
+            pd.read_excel(xl, sheet_name=hojas["resumen mensual lara"], dtype=str)
+        )
 
     return datos
 
@@ -272,6 +269,36 @@ with st.sidebar:
     )
     st.caption("Los datos se analizan por separado o consolidados en Lara.")
 
+
+# ==========================================
+# 3. VISTA EXCLUSIVA PARA LARA (TODOS)
+# ==========================================
+if ambito == "Lara (Todos)":
+    st.subheader("📈 Seguimiento Anual — Estado Lara")
+    df_lara_m = datos["lara_mensual"]
+
+    if df_lara_m.empty:
+        st.info("No se encontraron registros válidos en la hoja 'Resumen Mensual Lara'.")
+    else:
+        col_l1, _ = st.columns([1, 3])
+        anios_lara = sorted(df_lara_m["ANIO"].unique().tolist())
+        idx_al = anios_lara.index(2026) if 2026 in anios_lara else len(anios_lara) - 1
+        with col_l1:
+            anio_lara_sel = st.selectbox("Seleccione el Año:", anios_lara, index=idx_al, key="t2_anio_lara")
+
+        df_la = df_lara_m[df_lara_m["ANIO"] == anio_lara_sel].sort_values("MES_NUM").copy()
+        df_la["MES"] = df_la["MES_STR"]
+        df_la["DIFERENCIA (ATEND - REC)"] = df_la["ATENDIDOS"] - df_la["RECIBIDOS"]
+
+        if not df_la.empty:
+            _render_bloque_anual(df_la, "Estado Lara", "lara", anio_lara_sel)
+
+    st.stop()
+
+
+# ==========================================
+# 4. VISTAS PARA IRIBARREN Y FORÁNEOS
+# ==========================================
 if ambito == "Iribarren":
     df_consolidado = datos["iribarren"]["consolidado"]
     df_resumen = datos["iribarren"]["resumen"]
@@ -280,7 +307,7 @@ if ambito == "Iribarren":
     etiqueta_entidad = "Zona"
     etiqueta_listado = "Zonas"
     sufijo_key = "iribarren"
-elif ambito == "Foráneos":
+else:
     df_consolidado = datos["foraneos"]["consolidado"]
     df_resumen = datos["foraneos"]["resumen"]
     df_matriz = datos["foraneos"]["matriz"]
@@ -288,19 +315,7 @@ elif ambito == "Foráneos":
     etiqueta_entidad = "Municipio"
     etiqueta_listado = "Municipios"
     sufijo_key = "foraneos"
-else:
-    df_consolidado = datos["lara"]["consolidado"]
-    df_resumen = datos["lara"]["resumen"]
-    df_matriz = datos["lara"]["matriz"]
-    col_entidad = "MUNICIPIO"
-    etiqueta_entidad = "Municipio"
-    etiqueta_listado = "Municipios"
-    sufijo_key = "lara"
 
-
-# ==========================================
-# 3. PESTAÑAS PRINCIPALES
-# ==========================================
 tab1, tab2, tab3, tab4, tab5 = st.tabs([
     "📅 Seguimiento Diario",
     "📈 Seguimiento Anual",
@@ -466,8 +481,7 @@ with tab1:
             )
             st.plotly_chart(fig1, use_container_width=True, key=f"fig_diario_{sufijo_key}")
 
-            # --- RANKING COMPARATIVO POR MUNICIPIO (FORÁNEOS O LARA TODOS) ---
-            if ambito in ["Foráneos", "Lara (Todos)"] and tiene_col_entidad and entidad_sel == "TODOS":
+            if ambito == "Foráneos" and tiene_col_entidad and entidad_sel == "TODOS":
                 st.divider()
                 st.markdown(f"### 🏆 Ranking Comparativo por Municipio ({ambito}) — {mes_nombre_sel} {anio_sel}")
                 df_mun_periodo = df_resumen[
@@ -563,10 +577,10 @@ with tab1:
 
 
 # ------------------------------------------
-# TAB 2: SEGUIMIENTO ANUAL (RECIBIDOS + EE DEL MES VS CURVA ATENDIDOS)
+# TAB 2: SEGUIMIENTO ANUAL (RECIBIDOS VS CURVA ATENDIDOS)
 # ------------------------------------------
 with tab2:
-    st.subheader(f"📈 Seguimiento Anual: Recibidos y En Ejecución (del Mes) vs. Atendidos ({ambito})")
+    st.subheader(f"📈 Seguimiento Anual: Recibidos vs. Atendidos ({ambito})")
     if df_resumen.empty:
         st.info(f"No hay registros cargados en el resumen diario de {ambito}.")
     else:
@@ -597,9 +611,6 @@ with tab2:
         with col_y1:
             anio_anual = st.selectbox("Seleccione el Año:", anios_disp_y, index=idx_anio_y, key=f"t2_anio_{sufijo_key}")
 
-        # EE recibidos estrictamente en cada mes del año seleccionado (sin arrastre acumulado)
-        ee_por_mes = _obtener_ee_por_mes_recepcion(df_consolidado, col_entidad, entidad_y_sel, anio_anual)
-
         df_y = df_y_base[df_y_base["ANIO"] == anio_anual].sort_values("FECHA_DT")
         filas_anuales = []
 
@@ -607,14 +618,12 @@ with tab2:
             mes_int = int(m)
             rec_m = int(grp["RECIBIDOS"].sum())
             atend_m = int(grp["FINALIZADOS"].sum())
-            ee_mes = int(ee_por_mes.get(mes_int, 0))
             dif_m = atend_m - rec_m
 
             filas_anuales.append({
                 "MES_NUM": mes_int,
                 "MES": meses_upper[mes_int],
                 "RECIBIDOS": rec_m,
-                "EN EJECUCIÓN (DEL MES)": ee_mes,
                 "ATENDIDOS": atend_m,
                 "DIFERENCIA (ATEND - REC)": dif_m,
             })
@@ -622,74 +631,8 @@ with tab2:
         df_anual = pd.DataFrame(filas_anuales).sort_values("MES_NUM")
 
         if not df_anual.empty:
-            tot_rec_anual = int(df_anual["RECIBIDOS"].sum())
-            tot_atend_anual = int(df_anual["ATENDIDOS"].sum())
-            tot_ee_anual = int(df_anual["EN EJECUCIÓN (DEL MES)"].sum())
-            prom_rec_anual = float(df_anual["RECIBIDOS"].mean())
-            prom_atend_anual = float(df_anual["ATENDIDOS"].mean())
-
-            ym1, ym2, ym3, ym4, ym5 = st.columns(5)
-            ym1.metric(f"📥 Total Recibidos ({anio_anual})", f"{tot_rec_anual:,}")
-            ym2.metric(f"✅ Total Atendidos ({anio_anual})", f"{tot_atend_anual:,}")
-            ym3.metric(f"⚙️ En Ejecución ({anio_anual})", f"{tot_ee_anual:,}")
-            ym4.metric("📈 Prom. Mensual Recibidos", f"{prom_rec_anual:,.1f}")
-            ym5.metric("📉 Prom. Mensual Atendidos", f"{prom_atend_anual:,.1f}")
-            st.divider()
-
-            subtitulo_y = f" — {entidad_y_sel}" if tiene_col_entidad and entidad_y_sel != "TODOS" else ""
-            fig_anual = go.Figure()
-            fig_anual.add_trace(go.Bar(
-                x=df_anual["MES"],
-                y=df_anual["RECIBIDOS"],
-                name="Recibidos",
-                marker_color=COLOR_RECIBIDOS,
-                text=df_anual["RECIBIDOS"],
-                textposition="inside",
-                textfont=dict(color="black", size=11),
-            ))
-            fig_anual.add_trace(go.Bar(
-                x=df_anual["MES"],
-                y=df_anual["EN EJECUCIÓN (DEL MES)"],
-                name="En Ejecución (del Mes)",
-                marker_color=COLOR_EE_CIERRE,
-                text=df_anual["EN EJECUCIÓN (DEL MES)"],
-                textposition="inside",
-                textfont=dict(color="black", size=11),
-            ))
-            fig_anual.add_trace(go.Scatter(
-                x=df_anual["MES"],
-                y=df_anual["ATENDIDOS"],
-                name="Atendidos",
-                mode="lines+markers+text",
-                text=df_anual["ATENDIDOS"],
-                textposition="top center",
-                textfont=dict(color=COLOR_FINALIZADOS, size=11),
-                marker=dict(size=8, color=COLOR_FINALIZADOS),
-                line=dict(color=COLOR_FINALIZADOS, width=3, shape="spline"),
-                cliponaxis=False,
-            ))
-            fig_anual.update_layout(
-                title=f"<b>Recibidos y En Ejecución (del Mes) vs. Atendidos ({ambito}{subtitulo_y}) — {anio_anual}</b>",
-                barmode="stack",
-                bargap=0.28,
-                xaxis_title="<b>Mes</b>",
-                yaxis_title="<b>Cantidad de Incidencias</b>",
-                hovermode="x unified",
-                legend=dict(orientation="h", yanchor="bottom", y=1.05, xanchor="right", x=1),
-            )
-            st.plotly_chart(fig_anual, use_container_width=True, key=f"fig_anual_{sufijo_key}")
-
-            st.dataframe(df_anual.drop(columns=["MES_NUM"]), use_container_width=True, hide_index=True)
-
-            buf_y = io.BytesIO()
-            with pd.ExcelWriter(buf_y, engine="openpyxl") as writer:
-                df_anual.drop(columns=["MES_NUM"]).to_excel(writer, index=False, sheet_name="Seguimiento_Anual")
-            st.download_button(
-                f"⬇️ Descargar Seguimiento Anual {ambito} (.xlsx)",
-                buf_y.getvalue(),
-                file_name=f"seguimiento_anual_{sufijo_key}_{anio_anual}.xlsx",
-                key=f"dl_anual_{sufijo_key}",
-            )
+            subtitulo_y = f"{ambito} — {entidad_y_sel}" if tiene_col_entidad and entidad_y_sel != "TODOS" else ambito
+            _render_bloque_anual(df_anual, subtitulo_y, sufijo_key, anio_anual)
 
 
 # ------------------------------------------
