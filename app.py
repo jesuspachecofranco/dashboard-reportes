@@ -126,7 +126,7 @@ def _limpiar_resumen_mensual_lara(df):
 
 
 def _render_bloque_anual(df_anual_anio, titulo_ambito, sufijo_key, anio_anual):
-    """Renderiza los 4 KPIs (sin En Ejecución), gráfico (barra Recibidos vs curva Atendidos) y tabla anual."""
+    """Renderiza los 4 KPIs, gráfico (barra Recibidos, curva Atendidos y promedios) y tabla anual."""
     tot_rec_anual = int(df_anual_anio["RECIBIDOS"].sum())
     tot_atend_anual = int(df_anual_anio["ATENDIDOS"].sum())
     prom_rec_anual = float(df_anual_anio["RECIBIDOS"].mean())
@@ -160,6 +160,20 @@ def _render_bloque_anual(df_anual_anio, titulo_ambito, sufijo_key, anio_anual):
         marker=dict(size=8, color=COLOR_FINALIZADOS),
         line=dict(color=COLOR_FINALIZADOS, width=3, shape="spline"),
         cliponaxis=False,
+    ))
+    fig_anual.add_trace(go.Scatter(
+        x=df_anual_anio["MES"],
+        y=[round(prom_rec_anual, 1)] * len(df_anual_anio),
+        name=f"Prom. Recibidos ({prom_rec_anual:,.1f}/mes)",
+        mode="lines",
+        line=dict(color="#d97706", width=2.5, dash="dash"),
+    ))
+    fig_anual.add_trace(go.Scatter(
+        x=df_anual_anio["MES"],
+        y=[round(prom_atend_anual, 1)] * len(df_anual_anio),
+        name=f"Prom. Atendidos ({prom_atend_anual:,.1f}/mes)",
+        mode="lines",
+        line=dict(color="#16a34a", width=2.5, dash="dot"),
     ))
     fig_anual.update_layout(
         title=f"<b>Recibidos vs. Atendidos por Mes ({titulo_ambito}) — {anio_anual}</b>",
