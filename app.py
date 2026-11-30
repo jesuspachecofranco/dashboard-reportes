@@ -125,7 +125,13 @@ def _limpiar_resumen_mensual_lara(df):
     return df[["ANIO", "MES_NUM", "MES_STR", "RECIBIDOS", "ATENDIDOS"]].sort_values(["ANIO", "MES_NUM"]).reset_index(drop=True)
 
 
-def _render_bloque_anual(df_anual_anio, titulo_ambito, sufijo_key, anio_anual):
+def _render_bloque_anual(
+    df_anual_anio,
+    titulo_ambito,
+    sufijo_key,
+    anio_anual,
+    etiqueta_eje_y="Cantidad de Incidencias",
+):
     """Renderiza los 4 KPIs, gráfico (barra Recibidos, curva Atendidos y promedios) y tabla anual."""
     tot_rec_anual = int(df_anual_anio["RECIBIDOS"].sum())
     tot_atend_anual = int(df_anual_anio["ATENDIDOS"].sum())
@@ -179,7 +185,7 @@ def _render_bloque_anual(df_anual_anio, titulo_ambito, sufijo_key, anio_anual):
         title=f"<b>Recibidos vs. Atendidos por Mes ({titulo_ambito}) — {anio_anual}</b>",
         bargap=0.28,
         xaxis_title="<b>Mes</b>",
-        yaxis_title="<b>Cantidad de Incidencias</b>",
+        yaxis_title=f"<b>{etiqueta_eje_y}</b>",
         hovermode="x unified",
         legend=dict(orientation="h", yanchor="bottom", y=1.05, xanchor="right", x=1),
     )
@@ -305,7 +311,13 @@ if ambito == "Lara":
         df_la["DIFERENCIA (ATEND - REC)"] = df_la["ATENDIDOS"] - df_la["RECIBIDOS"]
 
         if not df_la.empty:
-            _render_bloque_anual(df_la, "Estado Lara", "lara", anio_lara_sel)
+            _render_bloque_anual(
+                df_la,
+                "Estado Lara",
+                "lara",
+                anio_lara_sel,
+                etiqueta_eje_y="Cantidad de Reclamos Técnicos",
+            )
 
     st.stop()
 
