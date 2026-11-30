@@ -191,11 +191,11 @@ def _render_bloque_anual(
         legend=dict(orientation="h", yanchor="bottom", y=1.05, xanchor="right", x=1),
         xaxis=dict(
             title=dict(text="<b>Mes</b>", font=dict(color="#000000", size=13)),
-            tickfont=dict(color="#000000", size=12, weight="bold"),
+            tickfont=dict(color="#000000", size=12),
         ),
         yaxis=dict(
             title=dict(text=f"<b>{etiqueta_eje_y}</b>", font=dict(color="#000000", size=13)),
-            tickfont=dict(color="#000000", size=12, weight="bold"),
+            tickfont=dict(color="#000000", size=12),
         ),
     )
     st.plotly_chart(fig_anual, use_container_width=True, key=f"fig_anual_{sufijo_key}_{anio_anual}")
