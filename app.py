@@ -263,7 +263,7 @@ with st.sidebar:
     st.header("🧭 Ámbito de Análisis")
     ambito = st.radio(
         "Seleccione el conjunto de datos:",
-        options=["Iribarren", "Foráneos", "Lara (Todos)"],
+        options=["Iribarren", "Foráneos", "Lara"],
         index=0,
         key="selector_ambito",
     )
