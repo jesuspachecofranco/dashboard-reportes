@@ -132,17 +132,17 @@ def _render_bloque_anual(
     anio_anual,
     etiqueta_eje_y="Cantidad de Incidencias",
 ):
-    """Renderiza los 4 KPIs, gráfico (barra Recibidos, curva Atendidos y promedios), tabla y descargas."""
+    """Renderiza los 4 KPIs, gráfico (barra Recibidos, curva Atendidos y promedios enteros), tabla y descargas."""
     tot_rec_anual = int(df_anual_anio["RECIBIDOS"].sum())
     tot_atend_anual = int(df_anual_anio["ATENDIDOS"].sum())
-    prom_rec_anual = float(df_anual_anio["RECIBIDOS"].mean())
-    prom_atend_anual = float(df_anual_anio["ATENDIDOS"].mean())
+    prom_rec_anual = int(round(df_anual_anio["RECIBIDOS"].mean()))
+    prom_atend_anual = int(round(df_anual_anio["ATENDIDOS"].mean()))
 
     ym1, ym2, ym3, ym4 = st.columns(4)
     ym1.metric(f"📥 Total Recibidos ({anio_anual})", f"{tot_rec_anual:,}")
     ym2.metric(f"✅ Total Atendidos ({anio_anual})", f"{tot_atend_anual:,}")
-    ym3.metric("📈 Prom. Mensual Recibidos", f"{prom_rec_anual:,.1f}")
-    ym4.metric("📉 Prom. Mensual Atendidos", f"{prom_atend_anual:,.1f}")
+    ym3.metric("📈 Prom. Mensual Recibidos", f"{prom_rec_anual:,}")
+    ym4.metric("📉 Prom. Mensual Atendidos", f"{prom_atend_anual:,}")
     st.divider()
 
     textos_recibidos = [f"{v:,}" for v in df_anual_anio["RECIBIDOS"]]
@@ -157,7 +157,7 @@ def _render_bloque_anual(
         text=textos_recibidos,
         textposition="inside",
         insidetextanchor="middle",
-        textfont=dict(color="black", size=14, weight="normal"),
+        textfont=dict(color="black", size=17, weight="normal"),
     ))
     fig_anual.add_trace(go.Scatter(
         x=df_anual_anio["MES"],
@@ -166,37 +166,47 @@ def _render_bloque_anual(
         mode="lines+markers+text",
         text=textos_atendidos,
         textposition="top center",
-        textfont=dict(color=COLOR_FINALIZADOS, size=14, weight="bold"),
-        marker=dict(size=8, color=COLOR_FINALIZADOS),
-        line=dict(color=COLOR_FINALIZADOS, width=3, shape="spline"),
+        textfont=dict(color=COLOR_FINALIZADOS, size=17, weight="bold"),
+        marker=dict(size=9, color=COLOR_FINALIZADOS),
+        line=dict(color=COLOR_FINALIZADOS, width=3.5, shape="spline"),
         cliponaxis=False,
     ))
     fig_anual.add_trace(go.Scatter(
         x=df_anual_anio["MES"],
-        y=[round(prom_rec_anual, 1)] * len(df_anual_anio),
-        name=f"Prom. Recibidos ({prom_rec_anual:,.1f}/mes)",
+        y=[prom_rec_anual] * len(df_anual_anio),
+        name=f"Prom. Recibidos ({prom_rec_anual:,}/mes)",
         mode="lines",
         line=dict(color="#d97706", width=2.5, dash="dash"),
     ))
     fig_anual.add_trace(go.Scatter(
         x=df_anual_anio["MES"],
-        y=[round(prom_atend_anual, 1)] * len(df_anual_anio),
-        name=f"Prom. Atendidos ({prom_atend_anual:,.1f}/mes)",
+        y=[prom_atend_anual] * len(df_anual_anio),
+        name=f"Prom. Atendidos ({prom_atend_anual:,}/mes)",
         mode="lines",
         line=dict(color="#16a34a", width=2.5, dash="dot"),
     ))
     fig_anual.update_layout(
-        title=f"<b>Recibidos vs. Atendidos por Mes ({titulo_ambito}) — {anio_anual}</b>",
+        title=dict(
+            text=f"<b>Recibidos vs. Atendidos por Mes ({titulo_ambito}) — {anio_anual}</b>",
+            font=dict(size=18, color="#000000"),
+        ),
         bargap=0.28,
         hovermode="x unified",
-        legend=dict(orientation="h", yanchor="bottom", y=1.05, xanchor="right", x=1),
+        legend=dict(
+            orientation="h",
+            yanchor="bottom",
+            y=1.05,
+            xanchor="right",
+            x=1,
+            font=dict(size=16, color="#000000"),
+        ),
         xaxis=dict(
-            title=dict(text="<b>Mes</b>", font=dict(color="#000000", size=14)),
-            tickfont=dict(color="#000000", size=14),
+            title=dict(text="<b>Mes</b>", font=dict(color="#000000", size=17)),
+            tickfont=dict(color="#000000", size=16),
         ),
         yaxis=dict(
-            title=dict(text=f"<b>{etiqueta_eje_y}</b>", font=dict(color="#000000", size=14)),
-            tickfont=dict(color="#000000", size=14),
+            title=dict(text=f"<b>{etiqueta_eje_y}</b>", font=dict(color="#000000", size=17)),
+            tickfont=dict(color="#000000", size=16),
         ),
     )
 
@@ -226,7 +236,7 @@ def _render_bloque_anual(
         with pd.ExcelWriter(buf_y, engine="openpyxl") as writer:
             df_tabla.to_excel(writer, index=False, sheet_name="Seguimiento_Anual")
         st.download_button(
-            f"⬇️ Descargar Tabla Excel (.xlsx)",
+            "⬇️ Descargar Tabla Excel (.xlsx)",
             buf_y.getvalue(),
             file_name=f"seguimiento_anual_{sufijo_key}_{anio_anual}.xlsx",
             key=f"dl_anual_{sufijo_key}_{anio_anual}",
@@ -244,7 +254,6 @@ def _render_bloque_anual(
             )
         except Exception:
             st.caption("💡 Usa el ícono de cámara 📷 en la esquina superior derecha del gráfico para guardar la imagen en HD.")
-
 
 @st.cache_data
 def cargar_excel_completo():
