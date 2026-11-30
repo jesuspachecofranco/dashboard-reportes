@@ -145,15 +145,18 @@ def _render_bloque_anual(
     ym4.metric("📉 Prom. Mensual Atendidos", f"{prom_atend_anual:,.1f}")
     st.divider()
 
+    textos_recibidos = [f"<b>{v:,}</b>" for v in df_anual_anio["RECIBIDOS"]]
+
     fig_anual = go.Figure()
     fig_anual.add_trace(go.Bar(
         x=df_anual_anio["MES"],
         y=df_anual_anio["RECIBIDOS"],
         name="Recibidos",
         marker_color=COLOR_RECIBIDOS,
-        text=df_anual_anio["RECIBIDOS"],
+        text=textos_recibidos,
         textposition="inside",
-        textfont=dict(color="black", size=11),
+        insidetextanchor="middle",
+        textfont=dict(color="black", size=12, weight="bold"),
     ))
     fig_anual.add_trace(go.Scatter(
         x=df_anual_anio["MES"],
